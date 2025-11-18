@@ -1,0 +1,158 @@
+erDiagram
+  Admin {
+    string id PK
+    string username
+    string password
+  }
+  Parent {
+    string id PK
+    string username
+    string password
+    string name
+    string surname
+    string email
+    string phone
+    string address
+    datetime createdAt
+    string clerkId
+  }
+  Grade {
+    int id PK
+    int level
+  }
+  SchoolClass {
+    int id PK
+    string name
+    int capacity
+    string supervisorId FK
+    int gradeId FK
+  }
+  Subject {
+    int id PK
+    string name
+  }
+  Teacher {
+    string id PK
+    string username
+    string password
+    string name
+    string surname
+    string email
+    string phone
+    string address
+    string img
+    string bloodType
+    string sex
+    datetime createdAt
+    datetime birthday
+    string clerkId
+  }
+  Lesson {
+    int id PK
+    string name
+    string day
+    datetime startTime
+    datetime endTime
+    int subjectId FK
+    int classId FK
+    string teacherId FK
+  }
+  Exam {
+    int id PK
+    string title
+    datetime startTime
+    datetime endTime
+    int lessonId FK
+  }
+  Assignment {
+    int id PK
+    string title
+    datetime startDate
+    datetime dueDate
+    int lessonId FK
+  }
+  Student {
+    string id PK
+    string username
+    string password
+    string name
+    string surname
+    string email
+    string phone
+    string address
+    string img
+    string bloodType
+    string sex
+    datetime createdAt
+    string parentId FK
+    int classId FK
+    int gradeId FK
+    datetime birthday
+    string clerkId
+  }
+  Result {
+    int id PK
+    int score
+    int examId FK
+    int assignmentId FK
+    string studentId FK
+  }
+  Attendance {
+    int id PK
+    datetime date
+    boolean present
+    string studentId FK
+    int lessonId FK
+  }
+  TeacherAttendance {
+    int id PK
+    datetime date
+    boolean present
+    string teacherId FK
+  }
+  Event {
+    int id PK
+    string title
+    string description
+    datetime startTime
+    datetime endTime
+    int classId FK
+  }
+  Announcement {
+    int id PK
+    string title
+    string description
+    datetime date
+    int classId FK
+  }
+  Message {
+    int id PK
+    string senderId
+    string senderRole
+    string recipientId
+    string recipientRole
+    string subject
+    string body
+    boolean read
+    datetime createdAt
+  }
+
+  Parent ||--o{ Student : has
+  Grade ||--o{ SchoolClass : contains
+  Grade ||--o{ Student : levelOf
+  Teacher ||--o{ SchoolClass : supervises
+  Subject }o--o{ Teacher : teaches
+  SchoolClass ||--o{ Student : groups
+  Subject ||--o{ Lesson : includes
+  SchoolClass ||--o{ Lesson : schedules
+  Teacher ||--o{ Lesson : delivers
+  Lesson ||--o{ Exam : has
+  Lesson ||--o{ Assignment : has
+  Exam ||--o{ Result : yields
+  Assignment ||--o{ Result : yields
+  Student ||--o{ Result : receives
+  Student ||--o{ Attendance : marks
+  Lesson ||--o{ Attendance : records
+  Teacher ||--o{ TeacherAttendance : marks
+  SchoolClass ||--o{ Event : hosts
+  SchoolClass ||--o{ Announcement : posts

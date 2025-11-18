@@ -1,0 +1,30 @@
+flowchart TB
+  A[Public] -->|/| Root
+  A -->|/sign-in| SignIn
+  A -->|/user-profile| ClerkProfile
+
+  subgraph Dashboards
+    Admin["(dashboard)/admin"]
+    Teacher["(dashboard)/teacher"]
+    Student["(dashboard)/student"]
+    Parent["(dashboard)/parent"]
+  end
+
+  Root --> Admin
+  Root --> Teacher
+  Root --> Student
+  Root --> Parent
+
+  subgraph API
+    APIDash["/api/dashboard"]
+    APIAnn["/api/announcements"]
+    APIMsg["/api/messages"]
+    APIAuth["/api/auth"]
+    APISett["/api/settings"]
+    APIAcc["/api/account"]
+  end
+
+  Admin -.-> APIDash
+  Teacher -.-> APIDash
+  Student -.-> APIDash
+  Parent -.-> APIDash
