@@ -89,18 +89,49 @@ export const examSchema = z.object({
 
 export type ExamSchema = z.infer<typeof examSchema>;
 
-export const lessonSchema = z.object({
-  id: z.coerce.number().optional(),
-  name: z.string().min(1, { message: "Lesson name is required!" }),
-  day: z.enum(["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"], {
-    message: "Day is required!",
-  }),
-  startTime: z.coerce.date({ message: "Start time is required!" }),
-  endTime: z.coerce.date({ message: "End time is required!" }),
-  subjectId: z.coerce.number({ message: "Subject is required!" }),
-  classId: z.coerce.number({ message: "Class is required!" }),
-  teacherId: z.string().min(1, { message: "Teacher is required!" }),
-});
+export const lessonSchema = z
+  .object({
+    id: z.coerce.number().optional(),
+    name: z.string().min(1, { message: "Lesson name is required!" }),
+    day: z.enum(["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"], {
+      message: "Day is required!",
+    }),
+    startTime: z.coerce.date({ message: "Start time is required!" }),
+    endTime: z.coerce.date({ message: "End time is required!" }),
+    subjectId: z.coerce.number({ message: "Subject is required!" }),
+    classId: z.coerce.number({ message: "Class is required!" }),
+    teacherId: z.string().min(1, { message: "Teacher is required!" }),
+  })
+  .superRefine((val, ctx) => {
+    const { startTime, endTime } = val as { startTime: Date; endTime: Date };
+    if (!startTime || !endTime) return;
+
+    if (startTime >= endTime) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["startTime"],
+        message: "Start time must be before end time",
+      });
+      return;
+    }
+
+    const sH = startTime.getHours();
+    const sM = startTime.getMinutes();
+    const eH = endTime.getHours();
+    const eM = endTime.getMinutes();
+
+    // Allowed window: 08:00 (inclusive) to 16:00 (end allowed at exactly 16:00)
+    const isStartOk = sH >= 8;
+    const isEndOk = eH < 16 || (eH === 16 && eM === 0);
+
+    if (!(isStartOk && isEndOk)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["startTime"],
+        message: "Lessons must be scheduled between 08:00 and 16:00",
+      });
+    }
+  });
 
 export type LessonSchema = z.infer<typeof lessonSchema>;
 

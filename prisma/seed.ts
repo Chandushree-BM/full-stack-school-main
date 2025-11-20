@@ -132,8 +132,25 @@ async function main() {
               Math.floor(Math.random() * Object.keys(Day).length)
             ] as keyof typeof Day
           ], 
-          startTime: new Date(new Date().setHours(new Date().getHours() + 1)), 
-          endTime: new Date(new Date().setHours(new Date().getHours() + 3)), 
+          // Choose lesson times within working window 09:00-17:00 excluding 13:00-14:00
+          // Allowed start hours: 9,10,11,12,14,15,16 (1 hour lessons)
+          startTime: (() => {
+            const allowed = [9, 10, 11, 12, 14, 15, 16];
+            const hour = allowed[Math.floor(Math.random() * allowed.length)];
+            const d = new Date();
+            d.setHours(hour, 0, 0, 0);
+            d.setMilliseconds(0);
+            return d;
+          })(),
+          endTime: (() => {
+            const d = new Date();
+            // end = start + 1 hour
+            const allowed = [9, 10, 11, 12, 14, 15, 16];
+            const hour = allowed[Math.floor(Math.random() * allowed.length)];
+            d.setHours(hour + 1, 0, 0, 0);
+            d.setMilliseconds(0);
+            return d;
+          })(), 
           subjectId: (i % 10) + 1, 
           classId: (i % 6) + 1, 
           teacherId: `teacher${(i % 15) + 1}`, 

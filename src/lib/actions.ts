@@ -898,6 +898,18 @@ export const createLesson = async (
   data: LessonSchema
 ) => {
   try {
+    // Validate lesson times are within allowed working hours (09:00 - 18:00)
+    const startDt = new Date(data.startTime as any);
+    const endDt = new Date(data.endTime as any);
+    if (isNaN(startDt.getTime()) || isNaN(endDt.getTime())) {
+      return { success: false, error: true, message: "Invalid start or end time" } as any;
+    }
+    if (startDt >= endDt) {
+      return { success: false, error: true, message: "Start time must be before end time" } as any;
+    }
+    if (startDt.getHours() < 8 || endDt.getHours() > 16 || (endDt.getHours() === 16 && endDt.getMinutes() > 0)) {
+      return { success: false, error: true, message: "Lessons must be scheduled between 08:00 and 16:00" } as any;
+    }
     // Prevent overlapping lessons for the same teacher on the same day
     const teacherOverlap = await prisma.lesson.findFirst({
       where: {
@@ -961,6 +973,18 @@ export const updateLesson = async (
   data: LessonSchema
 ) => {
   try {
+    // Validate lesson times are within allowed working hours (09:00 - 18:00)
+    const startDt = new Date(data.startTime as any);
+    const endDt = new Date(data.endTime as any);
+    if (isNaN(startDt.getTime()) || isNaN(endDt.getTime())) {
+      return { success: false, error: true, message: "Invalid start or end time" } as any;
+    }
+    if (startDt >= endDt) {
+      return { success: false, error: true, message: "Start time must be before end time" } as any;
+    }
+    if (startDt.getHours() < 8 || endDt.getHours() > 16 || (endDt.getHours() === 16 && endDt.getMinutes() > 0)) {
+      return { success: false, error: true, message: "Lessons must be scheduled between 08:00 and 16:00" } as any;
+    }
     // Prevent overlapping lessons for the same teacher on the same day (excluding current lesson)
     const teacherOverlap = await prisma.lesson.findFirst({
       where: {

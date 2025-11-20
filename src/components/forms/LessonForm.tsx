@@ -98,6 +98,7 @@ const LessonForm = ({
           register={register}
           error={errors?.startTime}
           type="datetime-local"
+          inputProps={{ step: 3600 }}
         />
 
         <InputField
@@ -107,6 +108,7 @@ const LessonForm = ({
           register={register}
           error={errors?.endTime}
           type="datetime-local"
+          inputProps={{ step: 3600 }}
         />
 
         {data && (

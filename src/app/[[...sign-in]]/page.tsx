@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 
 const LoginPage = () => {
   const { isLoaded: userLoaded, isSignedIn, user } = useUser();
-  const { isLoaded: signInLoaded, signIn } = useSignIn();
+  const { isLoaded: signInLoaded, signIn, setActive } = useSignIn();
   const clerk = useClerk();
   const router = useRouter();
   
@@ -122,7 +122,7 @@ const LoginPage = () => {
         password,
       });
       
-      console.log('Sign-in result status:', result.status);
+      console.log('Sign-in result status:', result.status, 'result:', result);
       
       if (result.status !== "complete") {
         throw new Error("Unable to complete sign in");
@@ -130,73 +130,68 @@ const LoginPage = () => {
       
       console.log('Sign-in completed successfully, waiting for session...');
 
-      // Wait for Clerk to fully initialize after sign in
-      console.log('Waiting for Clerk session to initialize...');
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      // Actively wait for session and user with exponential backoff
-      let attempts = 0;
-      const maxAttempts = 10; // Increased from 5 to 10 attempts
-      let foundUser = null;
-      
-      while (attempts < maxAttempts && !foundUser) {
-        try {
-          console.log(`Attempt ${attempts + 1}/${maxAttempts} to load user data...`);
-          
-          // First check session
-          const session = await clerk.session;
-          console.log('Session state:', session ? 'Found' : 'Not found');
-          
-          if (!session) {
-            console.log('Waiting for session to be established...');
-          } else {
-            console.log('Session ID:', session.id);
-            
-            // Then try to get user
-            const user = await clerk.user;
-            console.log('User state:', user ? 'Found' : 'Not found');
-            
-            if (user) {
-              console.log('Found user data:', {
-                id: user.id,
-                firstName: user.firstName,
-                lastName: user.lastName,
-                metadata: user.publicMetadata
-              });
-              foundUser = user;
-              break;
-            }
+      // If the signIn result returned a created session id, set it active
+      // on the client so Clerk updates the reactive hooks immediately.
+      try {
+        const createdSessionId = (result as any)?.createdSessionId || (result as any)?.created_session_id;
+        if (createdSessionId) {
+          if (typeof setActive === 'function') {
+            console.log('Calling setActive with createdSessionId:', createdSessionId);
+            await setActive({ session: createdSessionId });
+          } else if (clerk && typeof clerk.setActive === 'function') {
+            console.log('Calling clerk.setActive with createdSessionId:', createdSessionId);
+            await clerk.setActive({ session: createdSessionId });
           }
-        } catch (err) {
-          console.log('Error on attempt', attempts + 1, err);
+        } else {
+          console.log('No createdSessionId returned from signIn.create');
         }
-        
-        // Exponential backoff with a maximum of 5 seconds
-        const delay = Math.min(Math.pow(2, attempts) * 1000, 5000);
-        console.log(`Waiting ${delay}ms before next attempt...`);
-        await new Promise(resolve => setTimeout(resolve, delay));
+      } catch (setActiveErr) {
+        console.warn('setActive call failed:', setActiveErr);
+      }
+
+      // Prefer relying on the reactive `useUser` hook to determine sign-in state.
+      // Poll the `isSignedIn` / `userLoaded` flags for a short time instead
+      // of checking `clerk.session`, which can behave inconsistently in some
+      // browser environments immediately after `signIn.create` completes.
+      console.log('Waiting for `useUser` to report signed-in state...');
+
+      let attempts = 0;
+      const maxAttempts = 10;
+      while (attempts < maxAttempts) {
+        if (userLoaded && isSignedIn && user) {
+          console.log('useUser reports signed in, user id:', user.id);
+          try {
+            await user.reload();
+          } catch (reloadErr) {
+            console.warn('Failed to reload user metadata:', reloadErr);
+          }
+
+          const userRole = (user.publicMetadata as { role?: string })?.role;
+          console.log('User role (from useUser):', userRole);
+
+          if (!userRole) {
+            // If no role, sign out to reset state and show error
+            await clerk.signOut().catch(console.error);
+            throw new Error('No role assigned to account');
+          }
+
+          const targetRoute = `/${userRole}`;
+          console.log('Redirecting to:', targetRoute);
+          await router.push(targetRoute);
+          break;
+        }
+
+        const delay = Math.min(Math.pow(2, attempts) * 500, 5000); // 0.5s,1s,2s,... cap 5s
+        console.log(`Waiting ${delay}ms for useUser to update (attempt ${attempts + 1}/${maxAttempts})`);
+        // small delay
+        // eslint-disable-next-line no-await-in-loop
+        await new Promise((resolve) => setTimeout(resolve, delay));
         attempts++;
       }
 
-      if (!foundUser) {
-        throw new Error("Failed to load user data after multiple attempts");
+      if (!(userLoaded && isSignedIn && user)) {
+        throw new Error('Failed to detect signed-in user via useUser after multiple attempts');
       }
-
-      // Update user metadata
-      await foundUser.reload();
-      
-      const userRole = (foundUser.publicMetadata as { role?: string })?.role;
-      console.log('User role:', userRole);
-
-      if (!userRole) {
-        await clerk.signOut();
-        throw new Error("No role assigned to account");
-      }
-
-      // Navigate to dashboard
-      const targetRoute = `/${userRole}`;
-      console.log('Redirecting to:', targetRoute);
-      await router.push(targetRoute);
     } catch (err: any) {
       console.error('Login error:', err);
       const errorMessage = err.errors?.[0]?.message || 

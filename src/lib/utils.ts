@@ -20,18 +20,46 @@ export const adjustScheduleToCurrentWeek = (
 };
 
 export const adjustScheduleToWeek = (
-  lessons: { title: string; start: Date; end: Date }[],
+  lessons: { title: string; start: Date; end: Date; day?: string }[],
   baseDate: Date
 ): { title: string; start: Date; end: Date }[] => {
   const monday = getMondayOfWeek(baseDate);
 
   return lessons.map((lesson) => {
     // Interpret stored lesson start/end as Asia/Kolkata wall-clock (keepLocalTime=true)
-    // This prevents 3 PM turning into 9:30 AM or similar due to timezone conversion
     const mStart = moment(lesson.start).tz("Asia/Kolkata", true);
     const mEnd = moment(lesson.end).tz("Asia/Kolkata", true);
-    const lessonDayOfWeek = mStart.toDate().getDay();
-    const daysFromMonday = lessonDayOfWeek === 0 ? 6 : lessonDayOfWeek - 1;
+
+    // Prefer explicit `day` field (Lesson.day enum) if available. This ensures
+    // lessons are placed on the correct weekday even if stored `start` dates
+    // have arbitrary calendar dates.
+    let daysFromMonday: number;
+    if (lesson.day) {
+      switch (lesson.day.toUpperCase()) {
+        case "MONDAY":
+          daysFromMonday = 0;
+          break;
+        case "TUESDAY":
+          daysFromMonday = 1;
+          break;
+        case "WEDNESDAY":
+          daysFromMonday = 2;
+          break;
+        case "THURSDAY":
+          daysFromMonday = 3;
+          break;
+        case "FRIDAY":
+          daysFromMonday = 4;
+          break;
+        default:
+          // Fallback to deriving from start date
+          const lessonDayOfWeek = mStart.toDate().getDay();
+          daysFromMonday = lessonDayOfWeek === 0 ? 6 : lessonDayOfWeek - 1;
+      }
+    } else {
+      const lessonDayOfWeek = mStart.toDate().getDay();
+      daysFromMonday = lessonDayOfWeek === 0 ? 6 : lessonDayOfWeek - 1;
+    }
 
     const adjustedStartDate = new Date(monday);
     adjustedStartDate.setDate(monday.getDate() + daysFromMonday);
